@@ -1,6 +1,4 @@
-[![CI Status](https://github.com/Doctave/doctave/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Doctave/doctave/actions)
-[![Docs](./docs/_include/assets/doctave-badge.png)](https://cli.doctave.com/)
-
+> **Note:** This is a fork of [Doctave/doctave](https://github.com/Doctave/doctave), maintained at [omussell/doctave](https://github.com/omussell/doctave). The upstream project is abandoned; this fork holds the most recent changes.
 
 ![Doctave](./docs/_include/assets/doctave-logo-wide.png)
 

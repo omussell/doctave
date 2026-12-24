@@ -25,8 +25,8 @@ cargo test --test build_cmd <test_name>      # single integration test
 - Integration tests in `tests/*.rs` use the `integration_test!` macro with `TestArea` (`tests/support.rs`): each test gets an isolated dir under `_test_area/` (gitignored) and shells out to the built `target/debug/doctave` binary.
 - Unit tests live in `src` files and must not touch the filesystem (project convention).
 - `serve_cmd.rs` tests hit hardcoded `localhost:4001` — fail if that port is occupied.
-- CI runs `cargo test --no-fail-fast` on Ubuntu, macOS, and Windows; avoid platform-specific path handling (use `Path`/`PathBuf`).
+- No CI workflow remains (`.github/` was removed) — run `cargo test --no-fail-fast` locally; keep code cross-platform (use `Path`/`PathBuf`, avoid platform-specific path handling).
 
 ## Releases
 
-- Pushing a tag matching `[0-9]+.[0-9]+.[0-9]+` triggers the release workflow (prebuilt binaries for linux/macos/windows). Keep the `Cargo.toml` version and `CHANGELOG.md` (Keep a Changelog format) in sync when releasing.
+- No automated release workflow (`.github/` was removed). To release: keep the `Cargo.toml` version and `CHANGELOG.md` (Keep a Changelog format) in sync, build binaries per platform (`cargo build --release`), and publish via a manual GitHub release.

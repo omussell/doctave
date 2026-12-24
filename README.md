@@ -1,4 +1,6 @@
 > **Note:** This is a fork of [Doctave/doctave](https://github.com/Doctave/doctave), maintained at [omussell/doctave](https://github.com/omussell/doctave). The upstream project is abandoned; this fork holds the most recent changes.
+>
+> **AI agents:** this repo ships a skill describing how to build, run, and use Doctave — see [`skills/doctave/SKILL.md`](skills/doctave/SKILL.md).
 
 ![Doctave](./docs/_include/assets/doctave-logo-wide.png)
 

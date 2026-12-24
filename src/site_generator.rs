@@ -313,8 +313,8 @@ impl<'a, T: SiteBackend> SiteGenerator<'a, T> {
             index.add_doc(
                 &doc.id.to_string(),
                 &[
-                    &doc.title(),
-                    &doc.uri_path().as_str(),
+                    &*doc.title(),
+                    doc.uri_path().as_str(),
                     doc.markdown_section(),
                 ],
             );

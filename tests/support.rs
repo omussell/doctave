@@ -72,8 +72,24 @@ impl TestArea {
             .expect("Unable to spawn command")
     }
 
-    /// The location of the doctave executable
+    /// The location of the doctave executable.
+    ///
+    /// Cargo does not guarantee where it places the test binary (historically
+    /// `target/<profile>/deps/`, but newer versions may use
+    /// `target/<profile>/build/<pkg>/<hash>/out/`). Walk up from the test
+    /// executable until we find the `doctave` binary in the same target
+    /// profile directory.
     pub fn binary(&self) -> PathBuf {
+        let exe = std::env::current_exe().expect("Unable to determine current executable");
+        let mut dir = exe.parent().map(|p| p.to_path_buf());
+        while let Some(d) = dir {
+            let candidate = d.join("doctave");
+            if candidate.is_file() {
+                return candidate;
+            }
+            dir = d.parent().map(|p| p.to_path_buf());
+        }
+        // Fallback to the historical layout assumption.
         self.project_root.join("..").join("doctave")
     }
 

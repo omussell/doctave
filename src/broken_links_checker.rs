@@ -20,14 +20,14 @@ pub fn run<B: SiteBackend>(site: &Site<B>) -> Result<()> {
 fn find_broken_links<B: SiteBackend>(
     dir: &Directory,
     site: &Site<B>,
-    broken_links: &mut Vec<(PathBuf, doctave_markdown::Link)>,
+    broken_links: &mut Vec<(PathBuf, crate::markdown::Link)>,
     config: &Config,
 ) {
     for doc in &dir.docs {
         for link in doc.outgoing_links() {
             match &link.url {
-                doctave_markdown::UrlType::Remote(_) => {}
-                doctave_markdown::UrlType::Local(path) => {
+                crate::markdown::UrlType::Remote(_) => {}
+                crate::markdown::UrlType::Local(path) => {
                     if !matches_a_target(&path, site) {
                         broken_links.push((doc.original_path().to_owned(), link.clone()))
                     }

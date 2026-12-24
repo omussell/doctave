@@ -1,7 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use colorsys::prelude::*;
 use colorsys::Rgb;
 use http::Uri;
 use serde::Deserialize;
@@ -43,7 +42,7 @@ impl DoctaveYaml {
 
         // Validate color
         if let Some(color) = &self.colors.as_ref().and_then(|c| c.main.as_ref()) {
-            Rgb::from_hex_str(color).map_err(|_e| {
+            Rgb::from_hex(color).map_err(|_e| {
                 Error::new(format!(
                     "Invalid HEX color provided for \
                     colors.main in doctave.yaml.\nFound '{}'",
@@ -367,14 +366,12 @@ impl Config {
         let color = &self.colors.main;
 
         // This was already validated
-        Rgb::from_hex_str(color).unwrap()
+        Rgb::from_hex(color).unwrap()
     }
 
     /// A lighter version of the main color, meant to be used in _dark_ mode.
     pub fn main_color_dark(&self) -> Rgb {
-        let mut color = self.main_color();
-        color.lighten(25.0);
-        color
+        self.main_color().lighten(25.0)
     }
 
     /// URI path to a logo that will show up at the top left next to the title

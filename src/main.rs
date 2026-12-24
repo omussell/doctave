@@ -1,71 +1,76 @@
 use bunt::termcolor::{ColorChoice, StandardStream};
-use clap::{App, Arg, ArgMatches, SubCommand};
+use clap::{Arg, ArgAction, ArgMatches, Command};
 
 fn main() {
-    let matches = App::new("Doctave")
+    let matches = Command::new("Doctave")
         .version(env!("CARGO_PKG_VERSION"))
         .about(
             "An opinionated static site generator designed specifically \
                for technical documentation.",
         )
         .arg(
-            Arg::with_name("no-color")
+            Arg::new("no-color")
                 .long("no-color")
                 .help("Disable terminal color output")
-                .global(true),
+                .global(true)
+                .action(ArgAction::SetTrue),
         )
         .subcommand(
-            SubCommand::with_name("init")
+            Command::new("init")
                 .about("Initialize a new project (start here!)")
-                .arg(Arg::with_name("docs-dir").long("docs-dir").help(
-                    "An optional custom root directory for your documentation. (Defaults to docs/)",
-                ).takes_value(true)),
-        )
-        .subcommand(
-            SubCommand::with_name("build")
-                .about("Builds your site from the project's Markdown files")
                 .arg(
-                    Arg::with_name("release")
-                        .long("release")
-                        .help("Build the site in release mode"),
-                )
-                .arg(
-                    Arg::with_name("allow-failed-checks")
-                        .long("allow-failed-checks")
-                        .help("Don't return an error if there are failed checks"),
+                    Arg::new("docs-dir")
+                        .long("docs-dir")
+                        .help(
+                            "An optional custom root directory for your documentation. (Defaults to docs/)",
+                        )
+                        .action(ArgAction::Set),
                 ),
         )
         .subcommand(
-            SubCommand::with_name("serve")
+            Command::new("build")
+                .about("Builds your site from the project's Markdown files")
+                .arg(
+                    Arg::new("release")
+                        .long("release")
+                        .help("Build the site in release mode")
+                        .action(ArgAction::SetTrue),
+                )
+                .arg(
+                    Arg::new("allow-failed-checks")
+                        .long("allow-failed-checks")
+                        .help("Don't return an error if there are failed checks")
+                        .action(ArgAction::SetTrue),
+                ),
+        )
+        .subcommand(
+            Command::new("serve")
                 .about(
                     "Starts a live reloading development server to serve your documentation site",
                 )
                 .arg(
-                    Arg::with_name("port")
+                    Arg::new("port")
                         .long("port")
-                        .short("p")
-                        .takes_value(true)
+                        .short('p')
+                        .action(ArgAction::Set)
                         .value_name("PORT")
                         .help(
                             "Port used to serve the documentation site. \
                              Must be a positive integer.",
                         )
-                        .validator(|p| match p.parse::<u32>() {
-                            Ok(_) => Ok(()),
-                            Err(e) => Err(e.to_string()),
-                        }),
+                        .value_parser(clap::value_parser!(u32)),
                 ),
         )
         .get_matches();
 
     let result = match matches.subcommand() {
-        ("init", Some(cmd)) => init(cmd),
-        ("build", Some(cmd)) => build(cmd),
-        ("serve", Some(cmd)) => serve(cmd),
+        Some(("init", cmd)) => init(cmd),
+        Some(("build", cmd)) => build(cmd),
+        Some(("serve", cmd)) => serve(cmd),
         _ => Ok(()),
     };
 
-    let mut out = if matches.value_of("no-color").is_some() {
+    let mut out = if matches.get_flag("no-color") {
         StandardStream::stdout(ColorChoice::Never)
     } else {
         StandardStream::stdout(ColorChoice::Auto)
@@ -79,8 +84,8 @@ fn main() {
 
 fn init(cmd: &ArgMatches) -> doctave::Result<()> {
     let root_dir = std::env::current_dir().expect("Unable to determine current directory");
-    let doc_root = cmd.value_of("docs-dir").map(|str| str.to_string());
-    doctave::InitCommand::run(root_dir, !cmd.is_present("no-color"), doc_root)
+    let doc_root = cmd.get_one::<String>("docs-dir").cloned();
+    doctave::InitCommand::run(root_dir, !cmd.get_flag("no-color"), doc_root)
 }
 
 fn build(cmd: &ArgMatches) -> doctave::Result<()> {
@@ -90,15 +95,15 @@ fn build(cmd: &ArgMatches) -> doctave::Result<()> {
     });
 
     let mut config = doctave::Config::load(&project_dir)?;
-    if cmd.is_present("release") {
+    if cmd.get_flag("release") {
         config.set_build_mode(doctave::BuildMode::Release);
     }
 
-    if cmd.is_present("no-color") {
+    if cmd.get_flag("no-color") {
         config.disable_colors();
     }
 
-    if cmd.is_present("allow-failed-checks") {
+    if cmd.get_flag("allow-failed-checks") {
         config.set_allow_failed_checks();
     }
 
@@ -114,11 +119,11 @@ fn serve(cmd: &ArgMatches) -> doctave::Result<()> {
     let mut options = doctave::ServeOptions::default();
     let mut config = doctave::Config::load(&project_dir)?;
 
-    if let Some(p) = cmd.value_of("port") {
-        options.port = Some(p.parse::<u32>().unwrap());
+    if let Some(p) = cmd.get_one::<u32>("port") {
+        options.port = Some(*p);
     }
 
-    if cmd.is_present("no-color") {
+    if cmd.get_flag("no-color") {
         config.disable_colors();
     }
 

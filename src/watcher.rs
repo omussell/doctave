@@ -1,9 +1,8 @@
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
-use std::time::Duration;
 
 use crossbeam_channel::Sender;
-use notify::{watcher, DebouncedEvent, RecursiveMode, Watcher as NotifyWatcher};
+use notify::{recommended_watcher, Event, EventKind, RecursiveMode, Watcher as NotifyWatcher};
 
 pub struct Watcher {
     paths: Vec<PathBuf>,
@@ -16,8 +15,13 @@ impl Watcher {
     }
 
     pub fn run(self) {
-        let (tx, rx) = channel();
-        let mut watcher = watcher(tx, Duration::from_secs(1)).unwrap();
+        let (tx, rx) = channel::<Event>();
+        let mut watcher = recommended_watcher(move |res: Result<Event, notify::Error>| {
+            if let Ok(event) = res {
+                let _ = tx.send(event);
+            }
+        })
+        .unwrap();
 
         for path in &self.paths {
             if path.exists() {
@@ -27,17 +31,14 @@ impl Watcher {
 
         loop {
             let should_continue = match rx.recv() {
-                Ok(event) => match event {
-                    DebouncedEvent::NoticeWrite(_) => true,
-                    DebouncedEvent::NoticeRemove(_) => true,
-                    DebouncedEvent::Create(p) => self.notify(p, "created"),
-                    DebouncedEvent::Write(p) => self.notify(p, "updated"),
-                    DebouncedEvent::Chmod(p) => self.notify(p, "updated"),
-                    DebouncedEvent::Remove(p) => self.notify(p, "deleted"),
-                    DebouncedEvent::Rename(p, new) => {
-                        self.notify(p, format!("renamed to {}", new.display()))
-                    }
-                    _ => true,
+                Ok(event) => match event.paths.into_iter().next() {
+                    Some(path) => match event.kind {
+                        EventKind::Create(_) => self.notify(path, "created"),
+                        EventKind::Modify(_) => self.notify(path, "updated"),
+                        EventKind::Remove(_) => self.notify(path, "deleted"),
+                        _ => true,
+                    },
+                    None => true,
                 },
                 Err(e) => {
                     println!("watch error: {:?}", e);

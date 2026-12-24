@@ -8,6 +8,8 @@ use crossbeam_channel::Receiver;
 use tungstenite::error::Error as TungsteniteError;
 use tungstenite::handshake::HandshakeError;
 use tungstenite::protocol::WebSocket;
+use tungstenite::Bytes;
+use tungstenite::Message;
 
 /// Sets up a websocket server listening for livereload connections,
 /// and pushes updates to the browser when notified.
@@ -78,21 +80,20 @@ fn handle_websocket(stream: std::net::TcpStream, mut listener: BusReader<()>) {
         loop {
             if let Ok(_msg) = listener.recv_timeout(Duration::from_millis(1000)) {
                 websocket
-                    .write_message(
+                    .send(Message::text(
                         r#"
                         {
                             "command": "reload",
                             "path": "",
                             "liveCSS": true
                         }
-                        "#
-                        .into(),
-                    )
-                    .map_err(|e| map_tungstenite_error(e))?;
+                        "#,
+                    ))
+                    .map_err(map_tungstenite_error)?;
             } else {
                 websocket
-                    .write_message(tungstenite::Message::Ping(Vec::new()))
-                    .map_err(|e| map_tungstenite_error(e))?;
+                    .send(Message::Ping(Bytes::new()))
+                    .map_err(map_tungstenite_error)?;
             }
         }
     };
@@ -109,7 +110,7 @@ fn handle_websocket(stream: std::net::TcpStream, mut listener: BusReader<()>) {
 }
 
 fn livereload_handshake(websocket: &mut WebSocket<std::net::TcpStream>) -> io::Result<()> {
-    let msg = websocket.read_message().map_err(map_tungstenite_error)?;
+    let msg = websocket.read().map_err(map_tungstenite_error)?;
 
     if msg.is_text() {
         let parsed: serde_json::Value = serde_json::from_str(msg.to_text().unwrap())?;
@@ -127,7 +128,7 @@ fn livereload_handshake(websocket: &mut WebSocket<std::net::TcpStream>) -> io::R
         "#;
 
         websocket
-            .write_message(response.into())
+            .send(Message::text(response))
             .map_err(map_tungstenite_error)
     } else {
         Err(io::Error::new(io::ErrorKind::Other, "Invalid handshake"))

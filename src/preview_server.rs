@@ -28,7 +28,6 @@ impl<B: SiteBackend> PreviewServer<B> {
 
     pub fn run(self) {
         let server = Server::http(&self.addr).unwrap();
-        let mut pool = scoped_threadpool::Pool::new(16);
 
         {
             let mut stdout = if self.color {
@@ -46,13 +45,15 @@ impl<B: SiteBackend> PreviewServer<B> {
             .unwrap();
         }
 
-        for request in server.incoming_requests() {
-            pool.scoped(|scope| {
-                scope.execute(|| {
-                    handle_request(request, &self.site);
+        let site = &self.site;
+
+        std::thread::scope(|scope| {
+            for request in server.incoming_requests() {
+                scope.spawn(move || {
+                    handle_request(request, site);
                 });
-            })
-        }
+            }
+        });
     }
 }
 

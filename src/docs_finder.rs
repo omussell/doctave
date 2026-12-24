@@ -87,7 +87,7 @@ fn generate_missing_index(dir: &mut Directory, config: &Config) -> Document {
     let mut frontmatter = BTreeMap::new();
     frontmatter.insert(
         "title".to_string(),
-        format!("{}", dir.path().file_name().unwrap().to_string_lossy()),
+        crate::prettify_name(&dir.path().file_name().unwrap().to_string_lossy()),
     );
 
     let tmp = dir.path().join("README.md");

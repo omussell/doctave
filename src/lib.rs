@@ -14,6 +14,7 @@ mod error;
 mod frontmatter;
 mod init;
 mod livereload_server;
+mod markdown;
 mod navigation;
 mod preview_server;
 #[allow(dead_code, unused_variables)]
@@ -22,6 +23,7 @@ mod site;
 mod site_generator;
 mod watcher;
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fs;
@@ -34,7 +36,7 @@ pub use init::InitCommand;
 pub use serve::{ServeCommand, ServeOptions};
 pub use site::BuildMode;
 
-pub use doctave_markdown::{Heading, Markdown};
+pub use crate::markdown::{Heading, Markdown};
 use handlebars::Handlebars;
 use include_dir::{include_dir, Dir};
 use navigation::Link;
@@ -108,7 +110,7 @@ impl Directory {
             .docs
             .iter()
             .map(|d| Link {
-                title: d.title().to_owned(),
+                title: d.title().into_owned(),
                 path: d.uri_path(),
                 children: vec![],
             })
@@ -123,7 +125,7 @@ impl Directory {
             .dirs
             .iter()
             .map(|d| Link {
-                title: d.index().title().to_owned(),
+                title: d.index().title().into_owned(),
                 path: d.index().uri_path(),
                 children: d.links(include_root_readme),
             })
@@ -179,12 +181,12 @@ impl Document {
         };
 
         let markdown_options = {
-            let mut opts = doctave_markdown::ParseOptions::default();
+            let mut opts = crate::markdown::ParseOptions::default();
             opts.url_root = base_path.to_owned();
             opts
         };
 
-        let markdown = doctave_markdown::parse(frontmatter::without(&raw), Some(markdown_options));
+        let markdown = crate::markdown::parse(frontmatter::without(&raw), Some(markdown_options));
 
         Document {
             id: DOCUMENT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
@@ -237,7 +239,7 @@ impl Document {
         &self.markdown.headings
     }
 
-    fn outgoing_links(&self) -> &[doctave_markdown::Link] {
+    fn outgoing_links(&self) -> &[crate::markdown::Link] {
         &self.markdown.links
     }
 
@@ -245,10 +247,51 @@ impl Document {
         &self.markdown.as_html
     }
 
-    fn title(&self) -> &str {
+    fn title(&self) -> Cow<'_, str> {
         self.frontmatter
             .get("title")
-            .map(|t| t.as_ref())
-            .unwrap_or_else(|| self.path.file_stem().unwrap().to_str().unwrap())
+            .map(|t| Cow::Borrowed(t.as_str()))
+            .unwrap_or_else(|| {
+                Cow::Owned(prettify_name(
+                    self.path.file_stem().unwrap().to_str().unwrap(),
+                ))
+            })
+    }
+}
+
+/// Turns a path-derived name (e.g. a file stem) into a display title:
+/// underscores become spaces and the first letter of every word is
+/// capitalized, leaving the rest of each word untouched.
+///
+/// E.g. `my_documentation` => `My Documentation`.
+pub(crate) fn prettify_name(name: &str) -> String {
+    name.split('_')
+        .filter(|word| !word.is_empty())
+        .map(|word| {
+            let mut chars = word.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+#[cfg(test)]
+mod test {
+    use super::prettify_name;
+
+    #[test]
+    fn prettifies_path_derived_names() {
+        assert_eq!(prettify_name("my_documentation"), "My Documentation");
+        assert_eq!(prettify_name("README"), "README");
+        assert_eq!(prettify_name("api_guide"), "Api Guide");
+        assert_eq!(
+            prettify_name("_leading_and_trailing_"),
+            "Leading And Trailing"
+        );
+        assert_eq!(prettify_name("double__underscore"), "Double Underscore");
+        assert_eq!(prettify_name("already Spaced"), "Already Spaced");
     }
 }

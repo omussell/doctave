@@ -117,7 +117,7 @@ impl Directory {
             // Filter out the index for each sub-link, but not the default/README file
             .filter(|l| {
                 l.path != self.index().uri_path()
-                    || (l.path == "/".to_string() && include_root_readme)
+                    || (l.path == self.index().base_path && include_root_readme)
             })
             .collect::<Vec<_>>();
 
